@@ -23,7 +23,7 @@ Antigravity is Google's **Unified Gateway API** for accessing multiple AI models
 
 | Environment | URL | Status |
 |-------------|-----|--------|
-| **Daily (Sandbox)** | `https://daily-cloudcode-pa.sandbox.googleapis.com` | ✅ Active |
+| **Daily (consumer)** | `https://daily-cloudcode-pa.googleapis.com` | ✅ Active |
 | **Production** | `https://cloudcode-pa.googleapis.com` | ✅ Active |
 | **Autopush (Sandbox)** | `https://autopush-cloudcode-pa.sandbox.googleapis.com` | ❌ Unavailable |
 
@@ -33,6 +33,7 @@ Antigravity is Google's **Unified Gateway API** for accessing multiple AI models
 |--------|------|-------------|
 | Generate Content | `/v1internal:generateContent` | Non-streaming request |
 | Stream Generate | `/v1internal:streamGenerateContent?alt=sse` | Streaming (SSE) request |
+| Fetch Available Models | `/v1internal:fetchAvailableModels` | Account-specific models and variants |
 | Load Code Assist | `/v1internal:loadCodeAssist` | Project discovery |
 | Onboard User | `/v1internal:onboardUser` | User onboarding |
 
@@ -62,10 +63,10 @@ https://www.googleapis.com/auth/experimentsandconfigs
 ```http
 Authorization: Bearer {access_token}
 Content-Type: application/json
-User-Agent: antigravity/1.15.8 windows/amd64
-X-Goog-Api-Client: google-cloud-sdk vscode_cloudshelleditor/0.1
-Client-Metadata: {"ideType":"ANTIGRAVITY","platform":"MACOS","pluginType":"GEMINI"}
+User-Agent: antigravity/hub/{app_version} ({platform}/{arch}; proxy_client=opencode)
 ```
+
+Use the Hub format for discovery and generation. The older app header can return HTTP 200 with a reduced inventory that omits Gemini 4. The Gemini CLI quota path uses separate headers.
 
 For streaming requests, also include:
 ```http
@@ -76,13 +77,7 @@ Accept: text/event-stream
 
 ## Available Models
 
-| Model Name | Model ID | Type | Status |
-|------------|----------|------|--------|
-| Claude Sonnet 4.6 | `claude-sonnet-4-6` | Anthropic | ✅ Verified |
-| Claude Opus 4.6 Thinking | `claude-opus-4-6-thinking` | Anthropic | ✅ Verified |
-| Gemini 3 Pro High | `gemini-3-pro-high` | Google | ✅ Verified |
-| Gemini 3 Pro Low | `gemini-3-pro-low` | Google | ✅ Verified |
-| GPT-OSS 120B Medium | `gpt-oss-120b-medium` | Other | ✅ Verified |
+Use the account's `fetchAvailableModels` response to determine availability. The `models` map contains the routable IDs. When present, `groupedModels` supplies stable family IDs even if the display name changes. For example, `gemini-4-carbon-medium` appears as the `medium` variant of `google/antigravity-gemini-4-carbon` when advertised.
 
 ---
 

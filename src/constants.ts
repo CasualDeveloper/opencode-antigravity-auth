@@ -24,12 +24,8 @@ export const ANTIGRAVITY_SCOPES: readonly string[] = [
  */
 export const ANTIGRAVITY_REDIRECT_URI = "http://localhost:51121/oauth-callback";
 
-/**
- * Root endpoints for the Antigravity API (in fallback order).
- * CLIProxy and Vibeproxy use the daily sandbox endpoint first,
- * then fallback to autopush and prod if needed.
- */
-export const ANTIGRAVITY_ENDPOINT_DAILY = "https://daily-cloudcode-pa.sandbox.googleapis.com";
+/** Consumer Antigravity generation runs on the daily host, outside the old sandbox. */
+export const ANTIGRAVITY_ENDPOINT_DAILY = "https://daily-cloudcode-pa.googleapis.com"
 export const ANTIGRAVITY_ENDPOINT_AUTOPUSH = "https://autopush-cloudcode-pa.sandbox.googleapis.com";
 export const ANTIGRAVITY_ENDPOINT_PROD = "https://cloudcode-pa.googleapis.com";
 
@@ -53,9 +49,6 @@ export const ANTIGRAVITY_LOAD_ENDPOINTS = [
   ANTIGRAVITY_ENDPOINT_AUTOPUSH,
 ] as const;
 
-/**
- * Primary endpoint to use (daily sandbox - same as CLIProxy/Vibeproxy).
- */
 export const ANTIGRAVITY_ENDPOINT = ANTIGRAVITY_ENDPOINT_DAILY;
 
 /**
@@ -70,7 +63,8 @@ export const GEMINI_CLI_ENDPOINT = ANTIGRAVITY_ENDPOINT_PROD;
  */
 export const ANTIGRAVITY_DEFAULT_PROJECT_ID = "rising-fact-p41fc";
 
-export const ANTIGRAVITY_VERSION_FALLBACK = "1.18.3";
+// Verified with the Hub catalogue when neither local nor remote version discovery is available.
+export const ANTIGRAVITY_VERSION_FALLBACK = "2.32.2"
 let antigravityVersion = ANTIGRAVITY_VERSION_FALLBACK;
 let versionLocked = false;
 
@@ -89,9 +83,14 @@ export function setAntigravityVersion(version: string): void {
 /** @deprecated Use getAntigravityVersion() for runtime access. */
 export const ANTIGRAVITY_VERSION = ANTIGRAVITY_VERSION_FALLBACK;
 
+/** Google uses the Hub product path to select the model inventory and generation routes. */
+export function getAntigravityUserAgent(platform = `${process.platform}/${process.arch}`): string {
+  return `antigravity/hub/${getAntigravityVersion()} (${platform}; proxy_client=opencode)`
+}
+
 export function getAntigravityHeaders(): HeaderSet & { "Client-Metadata": string } {
   return {
-    "User-Agent": `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Antigravity/${getAntigravityVersion()} Chrome/138.0.7204.235 Electron/37.3.1 Safari/537.36`,
+    "User-Agent": getAntigravityUserAgent(),
     "X-Goog-Api-Client": "google-cloud-sdk vscode_cloudshelleditor/0.1",
     "Client-Metadata": `{"ideType":"ANTIGRAVITY","platform":"${process.platform === "win32" ? "WINDOWS" : "MACOS"}","pluginType":"GEMINI"}`,
   };
@@ -99,7 +98,7 @@ export function getAntigravityHeaders(): HeaderSet & { "Client-Metadata": string
 
 /** @deprecated Use getAntigravityHeaders() for runtime access. */
 export const ANTIGRAVITY_HEADERS = {
-  "User-Agent": `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Antigravity/${ANTIGRAVITY_VERSION} Chrome/138.0.7204.235 Electron/37.3.1 Safari/537.36`,
+  get "User-Agent"() { return getAntigravityUserAgent() },
   "X-Goog-Api-Client": "google-cloud-sdk vscode_cloudshelleditor/0.1",
   "Client-Metadata": `{"ideType":"ANTIGRAVITY","platform":"${process.platform === "win32" ? "WINDOWS" : "MACOS"}","pluginType":"GEMINI"}`,
 } as const;
@@ -139,7 +138,7 @@ export function getRandomizedHeaders(style: HeaderStyle, model?: string): Header
   const platform = randomFrom(ANTIGRAVITY_PLATFORMS);
   const metadataPlatform = platform.startsWith("windows") ? "WINDOWS" : "MACOS";
   return {
-    "User-Agent": `antigravity/${getAntigravityVersion()} ${platform}`,
+    "User-Agent": getAntigravityUserAgent(platform),
     "X-Goog-Api-Client": randomFrom(ANTIGRAVITY_API_CLIENTS),
     "Client-Metadata": `{"ideType":"ANTIGRAVITY","platform":"${metadataPlatform}","pluginType":"GEMINI"}`,
   };
@@ -222,12 +221,6 @@ export const MIN_SIGNATURE_LENGTH = 50;
 // ============================================================================
 // GOOGLE SEARCH TOOL CONSTANTS
 // ============================================================================
-
-/**
- * Model used for Google Search grounding requests.
- * Uses gemini-2.5-flash for fast, cost-effective search operations. (3-flash is always at capacity and doesn't support souce citation).
- */
-export const SEARCH_MODEL = "gemini-2.5-flash";
 
 /**
  * Thinking budget for deep search (more thorough analysis).

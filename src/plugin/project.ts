@@ -1,5 +1,5 @@
 import {
-  getAntigravityHeaders,
+  getAntigravityUserAgent,
   ANTIGRAVITY_ENDPOINT_FALLBACKS,
   ANTIGRAVITY_LOAD_ENDPOINTS,
   ANTIGRAVITY_DEFAULT_PROJECT_ID,
@@ -13,11 +13,22 @@ const log = createLogger("project");
 const projectContextResultCache = new Map<string, ProjectContextResult>();
 const projectContextPendingCache = new Map<string, Promise<ProjectContextResult>>();
 
-const CODE_ASSIST_METADATA = {
-  ideType: "ANTIGRAVITY",
-  platform: process.platform === "win32" ? "WINDOWS" : "MACOS",
-  pluginType: "GEMINI",
-} as const;
+// Code Assist expects architecture-specific enums; omit unsupported platforms.
+const PROJECT_PLATFORMS: Readonly<Record<string, string>> = {
+  "darwin-arm64": "DARWIN_ARM64",
+  "darwin-x64": "DARWIN_AMD64",
+  "linux-arm64": "LINUX_ARM64",
+  "linux-x64": "LINUX_AMD64",
+  "win32-x64": "WINDOWS_AMD64",
+}
+
+export function projectHeaders(accessToken: string): Record<string, string> {
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${accessToken}`,
+    "User-Agent": getAntigravityUserAgent(),
+  }
+}
 
 interface AntigravityUserTier {
   id?: string;
@@ -42,12 +53,13 @@ interface OnboardUserPayload {
   };
 }
 
-function buildMetadata(projectId?: string): Record<string, string> {
+export function buildProjectMetadata(projectId?: string): Record<string, string> {
   const metadata: Record<string, string> = {
-    ideType: CODE_ASSIST_METADATA.ideType,
-    platform: CODE_ASSIST_METADATA.platform,
-    pluginType: CODE_ASSIST_METADATA.pluginType,
+    ideType: "ANTIGRAVITY",
+    pluginType: "GEMINI",
   };
+  const platform = PROJECT_PLATFORMS[`${process.platform}-${process.arch}`]
+  if (platform) metadata.platform = platform
   if (projectId) {
     metadata.duetProject = projectId;
   }
@@ -122,16 +134,10 @@ export async function loadManagedProject(
   accessToken: string,
   projectId?: string,
 ): Promise<LoadCodeAssistPayload | null> {
-  const metadata = buildMetadata(projectId);
+  const metadata = buildProjectMetadata(projectId);
   const requestBody: Record<string, unknown> = { metadata };
 
-  const loadHeaders: Record<string, string> = {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${accessToken}`,
-    "User-Agent": "google-api-nodejs-client/9.15.1",
-    "X-Goog-Api-Client": "google-cloud-sdk vscode_cloudshelleditor/0.1",
-    "Client-Metadata": getAntigravityHeaders()["Client-Metadata"],
-  };
+  const loadHeaders = projectHeaders(accessToken)
 
   const loadEndpoints = Array.from(
     new Set<string>([...ANTIGRAVITY_LOAD_ENDPOINTS, ...ANTIGRAVITY_ENDPOINT_FALLBACKS]),
@@ -145,6 +151,7 @@ export async function loadManagedProject(
           method: "POST",
           headers: loadHeaders,
           body: JSON.stringify(requestBody),
+          signal: AbortSignal.timeout(10_000),
         },
       );
 
@@ -173,7 +180,7 @@ export async function onboardManagedProject(
   attempts = 10,
   delayMs = 5000,
 ): Promise<string | undefined> {
-  const metadata = buildMetadata(projectId);
+  const metadata = buildProjectMetadata(projectId);
   const requestBody: Record<string, unknown> = {
     tierId,
     metadata,
@@ -186,11 +193,7 @@ export async function onboardManagedProject(
           `${baseEndpoint}/v1internal:onboardUser`,
           {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${accessToken}`,
-              ...getAntigravityHeaders(),
-            },
+            headers: projectHeaders(accessToken),
             body: JSON.stringify(requestBody),
           },
         );

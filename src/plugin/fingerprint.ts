@@ -10,7 +10,7 @@
 
 import * as crypto from "node:crypto";
 import * as os from "node:os";
-import { getAntigravityVersion } from "../constants";
+import { getAntigravityUserAgent } from "../constants"
 
 const OS_VERSIONS: Record<string, string[]> = {
   darwin: ["10.15.7", "11.6.8", "12.6.3", "13.5.2", "14.2.1", "14.5"],
@@ -101,7 +101,7 @@ export function generateFingerprint(): Fingerprint {
   return {
     deviceId: generateDeviceId(),
     sessionToken: generateSessionToken(),
-    userAgent: `antigravity/${getAntigravityVersion()} ${platform}/${arch}`,
+    userAgent: getAntigravityUserAgent(`${platform}/${arch}`),
     apiClient: randomFrom(SDK_CLIENTS),
     clientMetadata: {
       ideType: randomFrom(IDE_TYPES),
@@ -123,7 +123,7 @@ export function collectCurrentFingerprint(): Fingerprint {
   return {
     deviceId: generateDeviceId(),
     sessionToken: generateSessionToken(),
-    userAgent: `antigravity/${getAntigravityVersion()} ${platform}/${arch}`,
+    userAgent: getAntigravityUserAgent(`${platform}/${arch}`),
     apiClient: "google-cloud-sdk vscode_cloudshelleditor/0.1",
     clientMetadata: {
       ideType: "ANTIGRAVITY",
@@ -134,22 +134,17 @@ export function collectCurrentFingerprint(): Fingerprint {
   };
 }
 
-/**
- * Update the version in a fingerprint's userAgent to match the current runtime version.
- * Called after version fetcher resolves so saved fingerprints always carry the latest version.
- * Returns true if the userAgent was changed.
- */
+// Retain the account's platform when loading or restoring a pre-Hub fingerprint.
+function currentUserAgent(fingerprint: Fingerprint): string {
+  const platform = fingerprint.userAgent.match(/^antigravity\/(?:hub\/)?[\d.]+ \(?([\w-]+\/[\w-]+)/)?.[1]
+  return getAntigravityUserAgent(platform)
+}
+
 export function updateFingerprintVersion(fingerprint: Fingerprint): boolean {
-  const currentVersion = getAntigravityVersion();
-  const versionPattern = /^(antigravity\/)([\d.]+)/;
-  const match = fingerprint.userAgent.match(versionPattern);
-
-  if (!match || match[2] === currentVersion) {
-    return false;
-  }
-
-  fingerprint.userAgent = fingerprint.userAgent.replace(versionPattern, `$1${currentVersion}`);
-  return true;
+  const next = currentUserAgent(fingerprint)
+  if (next === fingerprint.userAgent) return false
+  fingerprint.userAgent = next
+  return true
 }
 
 /**
@@ -162,7 +157,7 @@ export function buildFingerprintHeaders(fingerprint: Fingerprint | null): Partia
   }
 
   return {
-    "User-Agent": fingerprint.userAgent,
+    "User-Agent": currentUserAgent(fingerprint),
   };
 }
 
